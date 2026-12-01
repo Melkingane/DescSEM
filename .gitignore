@@ -1,3 +1,8 @@
 /data/output/*
 /data/input/route_test.gpx
 /data/cache/*
+
+
+.DS_Store
+
+CLAUDE.md
