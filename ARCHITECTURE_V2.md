@@ -4,11 +4,14 @@
 
 ```text
 02 — préparation GPX
+profil altimétrique rééchantillonné à 10 m
         │
         ├──────────────────────────────┐
         ▼                              ▼
-03 — Agent 1                    03bis — Terrain OSM
-géométrie/topographie           forêt
+03 — Agent 1                    03bis — détection par IA
+pente, montée, descente         forêt (A : OSM, B : vision)
+LLM : choix des fenêtres        lacets (B : vision)
+Python : calcul sur le profil
         │                              │
         └──────────────┬───────────────┘
                        ▼
@@ -23,6 +26,48 @@ géométrie/topographie           forêt
                 05 — Agent 3
                  verbalisation
 ```
+
+## Répartition des caractéristiques
+
+| feature | family | notebook | méthode |
+|---|---|---|---|
+| `montee`, `descente` | `slope_direction` | 03 | algorithme sur le profil altimétrique, fenêtres choisies par le LLM |
+| `pente_douce`, `forte_pente` | `slope_intensity` | 03 | idem |
+| `lacets` | `geometry` | 03bis-B | IA (vision) ; le détecteur algorithmique sert de référence de comparaison |
+| `foret` | `terrain` | 03bis-A / 03bis-B | A : OSM (sortie officielle) ; B : IA (vision) comparée à A |
+
+**État actuel :** `lacets` est encore détecté par le notebook 03 (`detect_switchbacks`)
+et l'écart de fusion `gap_m` n'est pas encore implémenté. Ce document décrit la cible.
+
+## 03 — Agent 1 : fenêtres choisies par le LLM, détection algorithmique
+
+Le 03 ne traite que la pente, à partir du profil altimétrique produit par le 02
+(`route_resampled.csv`, colonne `elev_m`). Pour chaque caractéristique, le LLM
+choisit, à partir de sa description et d'un résumé de la trace :
+
+| paramètre | rôle |
+|---|---|
+| `window_m` | longueur de la fenêtre glissée le long du parcours |
+| `step_m` | déplacement de la fenêtre entre deux mesures |
+| `gap_m` | écart maximal entre deux détections pour qu'elles forment une même zone |
+
+Python fait glisser la fenêtre, calcule la pente et classe chaque position
+(plat < 3 % ≤ pente douce < 10 % ≤ forte pente ; montée / descente dès 3 %).
+
+Quand une détection est trouvée, la zone est prolongée tant qu'une nouvelle
+détection apparaît à moins de `gap_m` plus loin. Deux détections séparées de
+plus de `gap_m` forment deux zones distinctes qui se succèdent.
+
+Le LLM ne voit jamais le contenu des fenêtres : il choisit l'échelle
+d'observation, Python mesure. La boucle de révision (accept / select / revise,
+3 cycles au plus, repli déterministe tracé) est conservée.
+
+## 03bis — détection par IA (forêt, lacets)
+
+Le LLM vision regarde une image et décide si le phénomène est présent.
+Ce n'est pas un calcul : c'est de la perception, comparée à une référence
+algorithmique (`INTERSECT` pour la forêt, détecteur de virages pour les lacets).
+L'intérêt d'une fenêtre glissante pour ces deux détections reste à évaluer.
 
 ## Caractéristiques V2
 
@@ -56,7 +101,8 @@ lacets
 foret
 ```
 
-La forêt est détectée indépendamment avec OpenStreetMap.
+La forêt est détectée indépendamment avec OpenStreetMap (03bis-A), puis par IA
+vision (03bis-B, expérimental).
 
 ## Pourquoi le notebook 03bis ?
 
@@ -64,6 +110,9 @@ Le GPX contient latitude, longitude et altitude, mais ne décrit pas directement
 l'occupation du sol.
 
 Le terrain dépend donc d'une source géographique externe.
+
+Le 03bis regroupe aussi la détection des lacets par IA : comme la forêt, c'est
+un phénomène que le LLM vision reconnaît sur une image plutôt qu'un calcul.
 
 Le notebook 03bis produit les mêmes objets conceptuels que le notebook 03 :
 

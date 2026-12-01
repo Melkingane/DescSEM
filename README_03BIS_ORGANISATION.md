@@ -1,5 +1,8 @@
 # Nouvelle organisation du 03bis
 
+Le 03bis est la partie **détection par IA** du pipeline : forêt et lacets.
+Le notebook 03 ne traite plus que la pente (voir `ARCHITECTURE_V2.md`).
+
 ## 03bis-A — Méthode 0 stable
 
 Source fonctionnelle : `03_BIS_TERRAIN_FOREST_OSM_CORRIGE.ipynb` du GitHub.
@@ -24,7 +27,9 @@ Contient :
 - référence SIG `INTERSECT` ;
 - Test A : Agent IA vectoriel ;
 - Test B1 : raisonnement spatial visuel sur carte OSM abstraite ;
-- Test B2 : prévu plus tard, vraie reconnaissance visuelle sur orthophoto/satellite.
+- Test B2 : prévu plus tard, vraie reconnaissance visuelle sur orthophoto/satellite ;
+- Lacets (prévu) : LLM vision sur une image du tracé, comparé au détecteur
+  algorithmique de virages (aujourd'hui `detect_switchbacks` dans le notebook 03).
 
 ## Pourquoi deux notebooks ?
 
