@@ -29,7 +29,8 @@ Contient :
 - Test B1 : raisonnement spatial visuel sur carte OSM abstraite ;
 - Test B2 : prévu plus tard, vraie reconnaissance visuelle sur orthophoto/satellite ;
 - Lacets (prévu) : LLM vision sur une image du tracé, comparé au détecteur
-  algorithmique de virages (aujourd'hui `detect_switchbacks` dans le notebook 03).
+  algorithmique de virages `detect_switchbacks`, retiré du notebook 03 et
+  récupérable dans l'historique git (commit `33d235b`).
 
 ## Pourquoi deux notebooks ?
 

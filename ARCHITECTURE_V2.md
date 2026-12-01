@@ -36,8 +36,10 @@ Python : calcul sur le profil
 | `lacets` | `geometry` | 03bis-B | IA (vision) ; le détecteur algorithmique sert de référence de comparaison |
 | `foret` | `terrain` | 03bis-A / 03bis-B | A : OSM (sortie officielle) ; B : IA (vision) comparée à A |
 
-**État actuel :** `lacets` est encore détecté par le notebook 03 (`detect_switchbacks`)
-et l'écart de fusion `gap_m` n'est pas encore implémenté. Ce document décrit la cible.
+**État actuel :** `lacets` a été retiré du notebook 03 et n'est plus produit tant que
+le 03bis-B ne le détecte pas ; `geometry_features` reste donc vide dans le 04.
+Le détecteur algorithmique corrigé (`detect_switchbacks`, cordes de 30 m) est
+conservé dans l'historique git (commit `33d235b`) pour servir de référence au 03bis.
 
 ## 03 — Agent 1 : fenêtres choisies par le LLM, détection algorithmique
 
@@ -49,7 +51,7 @@ choisit, à partir de sa description et d'un résumé de la trace :
 |---|---|
 | `window_m` | longueur de la fenêtre glissée le long du parcours |
 | `step_m` | déplacement de la fenêtre entre deux mesures |
-| `gap_m` | écart maximal entre deux détections pour qu'elles forment une même zone |
+| `gap_m` | écart maximal entre deux détections pour qu'elles forment une même zone ; bornes relatives à la longueur du trajet (de 10 m à 5 % du parcours) |
 
 Python fait glisser la fenêtre, calcule la pente et classe chaque position
 (plat < 3 % ≤ pente douce < 10 % ≤ forte pente ; montée / descente dès 3 %).
@@ -60,7 +62,12 @@ plus de `gap_m` forment deux zones distinctes qui se succèdent.
 
 Le LLM ne voit jamais le contenu des fenêtres : il choisit l'échelle
 d'observation, Python mesure. La boucle de révision (accept / select / revise,
-3 cycles au plus, repli déterministe tracé) est conservée.
+3 cycles au plus, repli déterministe tracé) est conservée ; les variantes testées
+portent sur la fenêtre, le pas et l'écart.
+
+Chaque annotation produite est une **zone** fusionnée. Une zone recouvre aussi les
+intervalles entre détections : une montée prolongée peut chevaucher une courte
+descente, et c'est le 04 qui arbitre.
 
 ## 03bis — détection par IA (forêt, lacets)
 

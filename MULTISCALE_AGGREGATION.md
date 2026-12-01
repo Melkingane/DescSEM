@@ -34,7 +34,7 @@ avec evidence=[25, 50, 100]
         │
         ▼
 Agent 2 — étape B
-overlay avec lacets, montée, descente, sinuosité...
+overlay montée / descente, intensité, forêt (lacets : 03bis, à venir)
         │
         ▼
 portions finales
@@ -67,6 +67,9 @@ Les 10 m correspondent au pas de rééchantillonnage spatial de base.
 
 Cette règle est volontairement simple et doit rester paramétrable pour les
 expériences futures.
+
+Depuis la V4, le notebook 03 fusionne déjà ses détections avec un écart `gap_m`
+choisi par le LLM pour chaque caractéristique (voir `ARCHITECTURE_V2.md`).
 
 ## Important
 
