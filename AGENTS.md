@@ -14,6 +14,7 @@ Toute décision LLM est validée (bornes), tracée (JSON/CSV) et a un repli expl
 ```text
 01_INSTALLATION.ipynb          installation : conda, Ollama + modèles, tests API, Overpass, GPX
 02_PRETRAITEMENT_GPX.ipynb     GPX → nettoyage → rééchantillonnage 10 m (altitude obligatoire)
+02BIS_VERITE_TERRAIN.ipynb     atelier vérité terrain : profil, fichiers QGIS, vérification de verite/<nom>.csv (aucun calcul d'annotation)
 03_PENTE_FENETRES_LLM.ipynb    pente : le LLM choisit fenêtre, pas et gap_m ; Python détecte
 03BIS_A_FORET_OSM.ipynb        forêt OSM déterministe (Overpass) — SORTIE OFFICIELLE forêt
 03BIS_B_DETECTION_IA.ipynb     forêt par VISION sur orthophoto IGN — expérimental, jamais lu par le 04

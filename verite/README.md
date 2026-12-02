@@ -35,6 +35,9 @@ Règles :
 
 ## Comment lire les distances
 
+**Le plus simple : le notebook `02BIS_VERITE_TERRAIN.ipynb`** (après le 02) prépare
+les fichiers, le profil quadrillé, les couches QGIS, et vérifie le CSV. Sinon, à la main :
+
 1. Exécuter le notebook 02 sur le GPX : il produit `route_resampled.csv`
    (un point tous les 10 m, colonne `distance_m`) et le profil altimétrique.
 2. **Pente, montée, descente** : lire les limites sur le profil altimétrique du 02.
