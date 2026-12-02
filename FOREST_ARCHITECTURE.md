@@ -14,8 +14,13 @@ route GPX
                          ↓
                  corridor ±10 m
                          ↓
+   fusion des zones séparées de ≤ FOREST_GAP_M (50 m : route, clairière)
+                         ↓
               annotations `foret`
 ```
+
+`FOREST_GAP_M` joue le même rôle que `gap_m` dans le 03, mais reste fixe :
+la méthode 0 est la baseline déterministe, sans LLM.
 
 ### Pourquoi `is_in`
 
