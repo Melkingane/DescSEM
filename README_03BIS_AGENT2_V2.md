@@ -18,5 +18,6 @@ VISION_MODEL = "qwen3-vl:4b"    # changer ici pour comparer (ex. qwen3-vl:8b)
 Sans Ollama ou sans le modèle, le test est marqué `llm_error` et n'est pas évalué ;
 le notebook va jusqu'au bout.
 
-La référence Python `INTERSECT` mesure précision, rappel et IoU linéaire
+La référence est la sortie officielle du 03bis-A (`terrain_forest_annotations.json`),
+importée sans recalcul. Elle mesure précision, rappel et IoU linéaire
 (`null` quand la mesure n'a pas de sens, par ex. rien à trouver).

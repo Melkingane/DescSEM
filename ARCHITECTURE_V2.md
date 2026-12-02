@@ -73,7 +73,7 @@ descente, et c'est le 04 qui arbitre.
 
 Le LLM vision regarde une image et décide si le phénomène est présent.
 Ce n'est pas un calcul : c'est de la perception, comparée à une référence
-algorithmique (`INTERSECT` pour la forêt, détecteur de virages pour les lacets).
+algorithmique (portions forêt OSM du 03bis-A, importées ; détecteur de virages pour les lacets).
 L'intérêt d'une fenêtre glissante pour ces deux détections reste à évaluer.
 
 ## Caractéristiques V2
