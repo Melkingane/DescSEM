@@ -1,27 +1,22 @@
-# Test rapide — Agent IA 2 V2
+# Test rapide — 03bis-B (détection visuelle)
 
-Premier passage recommandé :
+Le 03bis-B ne contient que la partie vision (le test vectoriel A a été retiré).
 
-```python
-RUN_VECTOR_AGENT = True
-RUN_VISION_AGENT = False
-PRIMARY_OUTPUT_METHOD = "vector_agent"
-```
-
-Puis lancer le notebook du haut vers le bas.
-
-Pour le test vision :
+Prérequis : avoir exécuté `03BIS_A_FORET_OSM.ipynb`, Ollama lancé, et :
 
 ```bash
 ollama pull qwen3-vl:4b
 ```
 
-puis :
+Puis lancer le notebook du haut vers le bas. Réglages de la cellule de configuration :
 
 ```python
-RUN_VISION_AGENT = True
-PRIMARY_OUTPUT_METHOD = "vision_agent"
+RUN_VISUAL_OSM_TEST = True      # test B1 : carte abstraite route + polygones OSM
+VISION_MODEL = "qwen3-vl:4b"    # changer ici pour comparer (ex. qwen3-vl:8b)
 ```
 
-Le notebook conserve aussi la référence Python `INTERSECT`
-afin de mesurer précision, rappel et IoU linéaire.
+Sans Ollama ou sans le modèle, le test est marqué `llm_error` et n'est pas évalué ;
+le notebook va jusqu'au bout.
+
+La référence Python `INTERSECT` mesure précision, rappel et IoU linéaire
+(`null` quand la mesure n'a pas de sens, par ex. rien à trouver).

@@ -19,13 +19,12 @@ Sorties :
 - `forest_osm_union.geojson` — géométrie partagée avec les expériences ;
 - `forest_osm_context.json` — métadonnées de récupération.
 
-## 03bis-B — Expériences Agent IA 2
+## 03bis-B — Détection visuelle par IA
 
 Ne refait pas Overpass et ne modifie jamais la sortie officielle.
 
 Contient :
-- référence SIG `INTERSECT` ;
-- Test A : Agent IA vectoriel ;
+- référence SIG `INTERSECT` (mesure uniquement, jamais montrée au modèle) ;
 - Test B1 : raisonnement spatial visuel sur carte OSM abstraite ;
 - Test B2 : prévu plus tard, vraie reconnaissance visuelle sur orthophoto/satellite ;
 - Lacets (prévu) : LLM vision sur une image du tracé, comparé au détecteur
