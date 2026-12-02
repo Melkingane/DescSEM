@@ -13,7 +13,7 @@ Puis lancer le notebook du haut vers le bas.
 Pour le test vision :
 
 ```bash
-ollama pull qwen3-vl:4b
+ollama pull qwen3-vl:8b
 ```
 
 puis :
