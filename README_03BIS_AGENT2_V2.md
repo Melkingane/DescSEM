@@ -1,23 +1,31 @@
-# Test rapide — 03bis-B (détection visuelle)
+# Test rapide — 03bis-B (forêt sur orthophoto)
 
-Le 03bis-B ne contient que la partie vision (le test vectoriel A a été retiré).
+Le 03bis-B ne fait que de la reconnaissance visuelle : le modèle vision regarde
+l'orthophoto IGN avec le tracé dessiné dessus. Aucune donnée vectorielle (OSM) ne lui est montrée.
 
-Prérequis : avoir exécuté `03BIS_A_FORET_OSM.ipynb`, Ollama lancé, et :
+Prérequis : avoir exécuté `02_PRETRAITEMENT_GPX` et `03BIS_A_FORET_OSM`, Internet
+(orthophotos IGN, France uniquement), Ollama lancé, et :
 
 ```bash
 ollama pull qwen3-vl:4b
 ```
 
-Puis lancer le notebook du haut vers le bas. Réglages de la cellule de configuration :
+Réglages de la cellule de configuration :
 
 ```python
-RUN_VISUAL_OSM_TEST = True      # test B1 : carte abstraite route + polygones OSM
+VERITE_CSV_PATH = Path("verite/mon_parcours.csv")   # ou None
 VISION_MODEL = "qwen3-vl:4b"    # changer ici pour comparer (ex. qwen3-vl:8b)
+MAX_IMAGES = 2                  # essai rapide ; None = tout le parcours
+SEGMENT_M = 100.0               # un verdict forêt / pas forêt par tronçon
+SEGMENTS_PER_IMAGE = 5          # 500 m de trace par image
 ```
 
-Sans Ollama ou sans le modèle, le test est marqué `llm_error` et n'est pas évalué ;
-le notebook va jusqu'au bout.
+Vérifier l'aperçu de la première image (tracé magenta, numéros) avant de laisser tourner.
 
-La référence est la sortie officielle du 03bis-A (`terrain_forest_annotations.json`),
-importée sans recalcul. Elle mesure précision, rappel et IoU linéaire
-(`null` quand la mesure n'a pas de sens, par ex. rien à trouver).
+Sorties (jamais la sortie officielle du 03bis-A) :
+
+- `data/output/experiment_b2_ortho_segments.csv` : verdict, confiance et description par tronçon ;
+- `data/output/experiment_b2_ortho_result.json` : portions forêt, journal des images, évaluation ;
+- `data/output/ortho_b2/` : les images exactement envoyées au modèle.
+
+Les orthophotos sont en cache (`data/cache/ortho/`) : changer de modèle ne les retélécharge pas.

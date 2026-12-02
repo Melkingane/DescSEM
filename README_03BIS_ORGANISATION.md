@@ -25,8 +25,10 @@ Ne refait pas Overpass et ne modifie jamais la sortie officielle.
 
 Contient :
 - référence : portions forêt du 03bis-A importées (mesure uniquement, jamais montrées au modèle) ;
-- Test B1 : raisonnement spatial visuel sur carte OSM abstraite ;
-- Test B2 : prévu plus tard, vraie reconnaissance visuelle sur orthophoto/satellite ;
+- forêt sur orthophoto IGN : le modèle vision voit l'image aérienne avec le tracé
+  découpé en tronçons de 100 m numérotés, et dit pour chacun « forêt » ou non
+  (aucune donnée OSM ne lui est montrée) ;
+- évaluation contre le 03bis-A et contre la vérité terrain (`verite/`) ;
 - Lacets (prévu) : LLM vision sur une image du tracé, comparé au détecteur
   algorithmique de virages `detect_switchbacks`, retiré du notebook 03 et
   récupérable dans l'historique git (commit `33d235b`).
