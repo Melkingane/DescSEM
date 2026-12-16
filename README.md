@@ -1,0 +1,225 @@
+# DescSEM — description automatique d'itinéraires par LLM
+
+Projet d'initiation à la recherche (PIR, Géodata Paris) de Melchior Ganet et Alexandre Vergnes.
+
+À partir d'une trace GPX de randonnée, le pipeline produit un texte lisible :
+
+> Au km 0,6, l'itinéraire s'élève sans répit sous le couvert forestier pendant 920 m.
+
+## Principe
+
+Le LLM ne calcule jamais. Les pentes, distances, intersections et couvertures sont calculées en Python, de façon déterministe. Le LLM n'intervient que pour trois choses :
+
+- **décider** : dans le 03, il choisit l'échelle d'analyse de la pente ;
+- **percevoir** : dans le 03bis-B, il dit si un tronçon est en forêt sur une photo aérienne ;
+- **verbaliser** : dans le 05, il met les portions en phrases.
+
+Chaque décision du LLM est validée (bornes de sécurité), tracée (JSON/CSV) et a un repli déterministe (`source: fallback`), qui n'est jamais attribué au LLM.
+
+## Arborescence
+
+```text
+DescSEM/
+├── 01_INSTALLATION.ipynb          installation : conda, Ollama et modèles, tests API, Overpass, GPX
+├── 02_PRETRAITEMENT_GPX.ipynb     GPX → nettoyage → rééchantillonnage à 10 m
+├── 02BIS_VERITE_TERRAIN.ipynb     atelier de vérité terrain (profil, QGIS, vérification du CSV)
+├── 03_PENTE_FENETRES_LLM.ipynb    Agent 1 : pente, fenêtres choisies par le LLM
+├── 03BIS_A_FORET_OSM.ipynb        forêt OpenStreetMap, sortie officielle
+├── 03BIS_B_DETECTION_IA.ipynb     forêt par vision sur orthophoto IGN (expérimental)
+├── 04_AGREGATION_PORTIONS.ipynb   Agent 2 : fusion en portions sans contradiction
+├── 05_VERBALISATION_LLM.ipynb     Agent 3 : texte final
+├── environment.yml                environnement conda `pir-route` (Python 3.15.2)
+├── AGENTS.md                      consignes pour les assistants de code (Codex…)
+├── verite/                        vérité terrain faite à la main (versionnée)
+└── data/                          ignoré par git
+    ├── input/    un seul .gpx
+    ├── output/   fichiers échangés entre notebooks
+    └── cache/    réponses Overpass et orthophotos
+```
+
+## Installation
+
+Suivre `01_INSTALLATION.ipynb`. En résumé :
+
+```bash
+conda env create -f environment.yml
+conda activate pir-route
+ollama pull llama3.1:8b     # texte : 03 et 05
+ollama pull qwen3-vl:4b-instruct     # vision : 03bis-B
+```
+
+Ollama doit tourner (`http://localhost:11434`). Sans Ollama, le 03 et le 05 passent par leur repli déterministe sans planter, et le 03bis-B marque ses images en erreur.
+
+## Exécution
+
+Ordre : **02 → 03 → 03bis-A → (03bis-B) → 04 → 05**. Chaque notebook s'exécute de haut en bas, depuis la racine du dépôt. Pour un nouveau GPX, tout relancer depuis le 02.
+
+Placer un seul fichier `.gpx` dans `data/input/`. Chaque notebook vérifie ses entrées et s'arrête avec un message explicite (« Exécute d'abord le notebook XX ») s'il lui manque un fichier.
+
+### Fichiers échangés (`data/output/`)
+
+```text
+02      → route_resampled.csv (distance_m, lat, lon, elev_m ; un point tous les 10 m)
+          route_raw_clean.csv, route_quality.json
+03      → agent1_annotations_atomic.json/.csv, agent1_scale_decisions.json, agent1_scale_comparisons.csv
+03bis-A → terrain_forest_annotations.json/.csv (lu par le 04)
+          forest_osm_union.geojson, forest_osm_context.json
+03bis-B → experiment_b2_ortho_segments.csv, experiment_b2_ortho_result.json, ortho_b2/*.png
+04      → agent2_portions.json/.csv, agent2_segment_states.csv
+05      → agent3_description.md (texte final), agent3_descriptions.json/.csv (phrase par phrase)
+```
+
+Le 03bis-B n'écrit jamais `terrain_forest_annotations.json` : le code expérimental n'écrase pas une sortie officielle.
+
+### Annotation atomique (sortie du 03 et du 03bis-A, entrée du 04)
+
+```json
+{"feature": "montee", "family": "slope_direction", "start_m": 300.0, "end_m": 400.0,
+ "resolution_m": 100.0, "confidence": 0.42, "metrics": {}}
+```
+
+| feature | family | produit par |
+|---|---|---|
+| `montee`, `descente` | `slope_direction` | 03 |
+| `pente_douce`, `forte_pente` | `slope_intensity` | 03 |
+| `foret` | `terrain` | 03bis-A |
+| `lacets` | `geometry` | prévu (03bis-B, vision), pas encore produit |
+
+Seuils : plat < 3 % ≤ pente douce < 10 % ≤ forte pente. Un passage plat n'a aucune annotation de pente.
+
+### Portion finale (sortie du 04)
+
+```json
+{"start_m": 300, "end_m": 620, "slope_direction": "montee", "slope_intensity": "forte_pente",
+ "geometry_features": [], "terrain_features": ["foret"], "annotations": ["montee", "forte_pente", "foret"]}
+```
+
+Une portion ne peut pas être à la fois en montée et en descente, ni à la fois en pente douce et en forte pente. Le 04 le vérifie par des assertions.
+
+## Les notebooks
+
+### 02 — Prétraitement du GPX
+
+Lit les `<trk>` et, à défaut, les `<rte>`. Refuse de relier deux segments séparés de plus de 50 m (sauf si `ALLOW_DISCONNECTED_SEGMENTS = True`). L'altitude est obligatoire. Le notebook s'arrête s'il trouve 0 ou plusieurs GPX dans `data/input/`.
+
+### 03 — Agent 1 : pente
+
+Pour chaque caractéristique de pente, le LLM (`llama3.1:8b`) choisit trois paramètres à partir d'un résumé de la trace :
+
+| paramètre | rôle |
+|---|---|
+| `window_m` | longueur de la fenêtre glissée le long du parcours |
+| `step_m` | déplacement de la fenêtre entre deux mesures |
+| `gap_m` | écart maximal entre deux détections pour qu'elles forment une même zone (de 10 m à 5 % de la longueur) |
+
+Python fait glisser la fenêtre, calcule la pente et classe chaque position. Chaque fenêtre n'étiquette que son centre, ce qui évite qu'une zone déborde. Les détections proches de moins de `gap_m` sont fusionnées : une annotation correspond à une zone. Le LLM ne voit jamais le contenu des fenêtres.
+
+Une boucle de 3 cycles au plus (accepter, choisir une variante, réviser, repli) compare des variantes de l'échelle proposée. Si Ollama est injoignable ou répond mal, des échelles par défaut sont utilisées (`source: fallback`).
+
+### 03bis-A — Forêt OpenStreetMap (méthode de référence)
+
+```text
+trace GPX
+   ├─ bbox locale → petites forêts proches
+   ├─ points tous les 200 m → is_in → surfaces englobantes → géométrie OSM
+   └─ si couverture < 10 % → bbox élargie de secours (relations seules, non bloquant)
+                         ↓
+               union des polygones forêt
+                         ↓
+       corridor de ±10 m autour de chaque segment de 10 m
+                         ↓
+        forêt si le corridor est couvert à 50 % ou plus
+                         ↓
+   fusion des zones séparées de 50 m au plus (FOREST_GAP_M : route, clairière)
+```
+
+Tags utilisés : `natural=wood`, `landuse=forest`, `landcover=trees`. Les requêtes Overpass passent par trois serveurs avec plusieurs tentatives, et leurs réponses sont gardées en cache 30 jours. `FOREST_GAP_M` est fixe : cette méthode n'utilise pas de LLM.
+
+### 03bis-B — Forêt par vision sur orthophoto
+
+Le modèle de vision (`qwen3-vl:4b-instruct`) regarde l'orthophoto IGN avec le tracé dessiné en magenta. La trace est coupée en tronçons de 100 m numérotés, 5 par image. Pour chaque tronçon, le modèle décrit les abords puis dit s'il est en forêt. Aucune donnée OSM ni aucune vérité terrain ne lui est montrée.
+
+La définition de « tronçon en forêt » reprend les critères du rapport de PIR de Baran, Rivière et Roineau (*En randonnée, qu'est-ce que « traverser une forêt » ?*, 2021–2022) : densité du couvert, chemin dégagé, lisière, clairière.
+
+Réglages utiles (cellule de configuration) :
+
+```python
+VERITE_CSV_PATH = Path("verite/mon_parcours.csv")   # ou None
+VISION_MODEL = "qwen3-vl:4b-instruct"    # changer ici pour comparer (ex. qwen3-vl:8b-instruct)
+MAX_IMAGES = 2                  # essai rapide ; None = tout le parcours
+```
+
+Avant de laisser tourner, vérifier l'aperçu de la première image (tracé, numéros). Les orthophotos viennent du WMS public de la Géoplateforme (France uniquement) et restent en cache dans `data/cache/ortho/`.
+
+L'évaluation compare le résultat aux portions du 03bis-A et, si `VERITE_CSV_PATH` est renseigné, à la vérité terrain. Elle donne la précision, le rappel et l'IoU en longueur (`null` quand la mesure n'est pas définie). Un tronçon dont la réponse est invalide n'est pas classé et ne compte pas dans l'évaluation.
+
+### 04 — Agent 2 : agrégation
+
+Chaque intervalle de 10 m reçoit un état. Le score d'une caractéristique est la moyenne des confiances, pondérée par le recouvrement. Quand montée et descente ont des scores proches (écart < 0,05), la pente mesurée à l'échelle de la plus grande fenêtre en conflit tranche : sous 3 %, l'intervalle est plat. Il n'y a pas d'intensité sans direction. Les intervalles consécutifs de même état sont fusionnés en portions. Aucun LLM n'intervient.
+
+### 05 — Agent 3 : verbalisation
+
+1. Python construit des étapes lisibles : les trous entre portions deviennent des passages plats, et les étapes de moins de 50 m sont absorbées par leur voisine.
+2. Python calcule les faits arrondis de chaque étape : km de départ, longueur, altitudes, dénivelé, pente moyenne.
+3. Le LLM écrit une phrase par étape (par lots de 6), puis une introduction. Le prompt impose une forme de début de phrase qui change à chaque étape et une banque de vocabulaire, pour éviter les répétitions.
+4. Python vérifie chaque phrase. Il refuse :
+   - un chiffre absent des faits ;
+   - une direction contredite, ou une pente sur une étape plate ;
+   - une forêt ou des lacets inventés ;
+   - un élément de paysage inventé (vue, rivière, village, col…).
+
+   Une phrase refusée est remplacée par une phrase de repli. Les écarts moins graves (forêt non mentionnée, mot vague, début répété) sont seulement signalés dans la colonne `alertes`.
+
+Le texte final est dans `agent3_description.md`. Le JSON et le CSV gardent, pour chaque phrase, sa source (`llm` ou `fallback`), la raison d'un refus et les alertes.
+
+## Vérité terrain (`verite/`)
+
+Annotations faites à la main, qui servent de référence pour évaluer le pipeline. Ce dossier est versionné, contrairement à `data/`.
+
+Un parcours correspond à deux fichiers : `verite/<nom>.gpx` (copie du GPX passé au 02) et `verite/<nom>.csv`. Le notebook `02BIS_VERITE_TERRAIN.ipynb`, à lancer juste après le 02, les crée et prépare le travail :
+- un profil altimétrique quadrillé ;
+- des couches pour QGIS : le tracé et des repères tous les 50 m ;
+- une vérification du CSV.
+
+Format du CSV :
+
+```text
+feature,start_m,end_m,commentaire
+foret,1200,1650,lisière au début
+```
+
+| colonne | contenu |
+|---|---|
+| `feature` | `montee`, `descente`, `pente_douce`, `forte_pente`, `lacets`, `foret` |
+| `start_m`, `end_m` | distances le long du parcours, en mètres, lues dans `route_resampled.csv` |
+| `commentaire` | facultatif (doute, lieu, source…) |
+
+Règles :
+
+- une ligne par zone ; une même portion peut avoir plusieurs lignes (`montee` et `forte_pente` sur 300–620 m) ;
+- aucune ligne de pente pour un passage plat ; jamais `montee` et `descente` sur la même portion ;
+- annoter ce qu'on voit sur le terrain, sans regarder les sorties du pipeline ;
+- en cas de doute, l'écrire dans `commentaire`.
+
+Un GPX révèle des lieux réels. Vérifier que le dépôt peut les contenir avant de commiter un parcours personnel.
+
+## LLM (Ollama local)
+
+- API : `http://localhost:11434/api/chat`, `"format": "json"`, `"stream": false`.
+- `llama3.1:8b` pour le texte : température 0,35 dans le 03 et 0,8 dans le 05 (variété de style ; les faits sont vérifiés ensuite).
+- `qwen3-vl:4b-instruct` pour la vision : température 0 dans le 03bis-B.
+- `seed` 42 et `num_ctx` sont fixés dans chaque appel.
+- Le modèle répond uniquement en JSON. Les schémas de réponse ne contiennent aucune valeur d'exemple, pour éviter l'ancrage. On ne donne jamais au modèle la réponse qu'il doit trouver (ni OSM, ni référence, ni vérité terrain).
+
+## Conventions
+
+- Unités en mètres, pentes en %, distances `*_m` mesurées le long du parcours depuis le départ.
+- Pas de framework agentique ni de base de données : Python, pandas, numpy, shapely, pyproj, requests, matplotlib.
+- Les notebooks utilisent `display()` : ils supposent Jupyter.
+- Overpass renvoie souvent des erreurs 429, 502 ou 504 quand il est saturé. Elles sont temporaires : il suffit de relancer, et le cache évite de refaire les requêtes réussies.
+
+## Limites connues
+
+- **04** : le parcours peut être fragmenté en nombreuses petites portions (le 05 les regroupe). Le bonus multi-échelle n'est jamais déclenché, car il n'y a qu'une résolution par caractéristique. Rien ne vérifie que les fichiers d'entrée viennent du même GPX (le 05, lui, le vérifie).
+- **03bis-B** : la qualité réelle de `qwen3-vl` n'a pas encore été mesurée. Les orthophotos d'hiver, avec des feuillus sans feuilles, sont plus difficiles à lire. Les lacets ne sont pas encore implémentés ; le détecteur algorithmique de virages est récupérable dans le commit `33d235b`.
+- Les replats et faux-plats sont prévus pour une version ultérieure.
