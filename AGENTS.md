@@ -19,12 +19,13 @@ Toute décision LLM est validée (bornes), tracée (JSON/CSV) et a un repli expl
 03BIS_A_FORET_OSM.ipynb        forêt OSM déterministe (Overpass) — SORTIE OFFICIELLE forêt
 03BIS_B_DETECTION_IA.ipynb     forêt par VISION sur orthophoto IGN — expérimental, jamais lu par le 04
 04_AGREGATION_PORTIONS.ipynb   fusion des annotations → portions sans contradiction
+05_VERBALISATION_LLM.ipynb     Agent 3 : verbalisation des portions du 04 en texte lisible (LLM vérifié, repli déterministe)
 verite/                        vérité terrain faite à la main (CSV feature,start_m,end_m), voir verite/README.md
 ancienne_version/              archives, NE PAS MODIFIER
 data/                          ignoré par git : input/ (un seul .gpx), output/, cache/
 ```
 
-Ordre : **02 → 03 → 03bis-A → (03bis-B) → 04**. Nouveau GPX = tout relancer depuis le 02.
+Ordre : **02 → 03 → 03bis-A → (03bis-B) → 04 → 05**. Nouveau GPX = tout relancer depuis le 02.
 
 ### Contrats de données (`data/output/`)
 
@@ -34,6 +35,7 @@ Ordre : **02 → 03 → 03bis-A → (03bis-B) → 04**. Nouveau GPX = tout relan
 03bis-A → terrain_forest_annotations.json/.csv (lue par le 04), forest_osm_union.geojson, forest_osm_context.json
 03bis-B → experiment_b2_ortho_segments.csv, experiment_b2_ortho_result.json, ortho_b2/*.png
 04      → agent2_portions.json/.csv, agent2_segment_states.csv
+05      → agent3_description.md (texte final), agent3_descriptions.json/.csv (phrase par phrase, source llm/fallback)
 ```
 
 Annotation atomique (sortie 03 et 03bis-A, entrée 04) :
@@ -92,4 +94,4 @@ Seuils de pente : plat < 3 % ≤ pente douce < 10 % ≤ forte pente. Plat = aucu
 
 - Lire le notebook concerné et ses fichiers d'entrée/sortie avant de modifier ; préserver les schémas JSON ci-dessus.
 - Travailler sur une branche ; **ne jamais commiter ni pousser sur `main` sans accord explicite** ; ne pas commiter `data/`, `.DS_Store`, ni de GPX personnel sans vérifier que le dépôt peut le contenir.
-- Ne pas recréer les notebooks 05 (verbalisation) et 06 (pipeline complet), retirés volontairement.
+- Ne pas recréer le notebook 06 (pipeline complet), retiré volontairement.
