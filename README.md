@@ -141,6 +141,8 @@ Le modèle de vision (`qwen3-vl:4b-instruct`) regarde l'orthophoto IGN avec le t
 
 La définition de « tronçon en forêt » reprend les critères du rapport de PIR de Baran, Rivière et Roineau (*En randonnée, qu'est-ce que « traverser une forêt » ?*, 2021–2022) : densité du couvert, chemin dégagé, lisière, clairière.
 
+Pour cette expérience, le trajet doit suivre un chemin non goudronné avec de la forêt simultanément des deux côtés sur plus de la moitié du tronçon. Une route goudronnée qui traverse un massif ou une lisière boisée d’un seul côté est classée hors forêt. Le modèle précise dans `abords` le revêtement probable et ce qu’il voit à gauche et à droite.
+
 Réglages utiles (cellule de configuration) :
 
 ```python
