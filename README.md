@@ -45,7 +45,7 @@ Suivre `01_INSTALLATION.ipynb`. En résumé :
 conda env create -f environment.yml
 conda activate pir-route
 ollama pull llama3.1:8b     # texte : 03 et 05
-ollama pull qwen3-vl:4b-instruct     # vision : 03bis-B
+ollama pull qwen3-vl:8b-instruct     # vision : 03bis-B
 ```
 
 Ollama doit tourner (`http://localhost:11434`). Sans Ollama, le 03 et le 05 passent par leur repli déterministe sans planter, et le 03bis-B marque ses images en erreur.
@@ -64,7 +64,7 @@ Placer un seul fichier `.gpx` dans `data/input/`. Chaque notebook vérifie ses e
 03      → agent1_annotations_atomic.json/.csv, agent1_scale_decisions.json, agent1_scale_comparisons.csv
 03bis-A → terrain_forest_annotations.json/.csv (lu par le 04)
           forest_osm_union.geojson, forest_osm_context.json
-03bis-B → experiment_b2_ortho_segments.csv, experiment_b2_ortho_result.json, ortho_b2/*.png
+03bis-B → b2_direct_5_par_image_exemples/ (experiment_b2_ortho_segments.csv, experiment_b2_ortho_result.json, ortho_b2/*.png)
 04      → agent2_portions.json/.csv, agent2_segment_states.csv
 05      → agent3_description.md (texte final), agent3_descriptions.json/.csv (phrase par phrase)
 ```
@@ -137,7 +137,11 @@ Tags utilisés : `natural=wood`, `landuse=forest`, `landcover=trees`. Les requê
 
 ### 03bis-B — Forêt par vision sur orthophoto
 
-Le modèle de vision (`qwen3-vl:4b-instruct`) regarde l'orthophoto IGN avec le tracé dessiné en magenta. La trace est coupée en tronçons de 100 m numérotés, 5 par image. Pour chaque tronçon, le modèle décrit les abords puis dit s'il est en forêt. Aucune donnée OSM ni aucune vérité terrain ne lui est montrée.
+Le modèle de vision (`qwen3-vl:8b-instruct`) regarde l'orthophoto IGN avec le tracé dessiné en magenta. Par défaut, chaque image montre cinq tronçons d'environ 100 m. Le point blanc marque le départ du tronçon et permet de distinguer la gauche de la droite. Le modèle décrit les abords puis dit s'il est en forêt. Aucune donnée OSM ni aucune vérité terrain ne lui est montrée.
+
+Avec `UTILISER_EXEMPLES = True`, le notebook joint à chaque appel la planche [exemples_foret.png](exemples_foret.png) placée à la racine du dépôt. Qwen reçoit d’abord ces six exemples interprétés sur orthophoto, issus d’autres zones, puis l’image du parcours. Seuls les tronçons de cette seconde image sont classés. Pour un autre parcours, vérifier que les exemples restent indépendants de la zone évaluée.
+
+Le dossier `data/output/b2_<mode>_<N>_par_image/` distingue les modes `direct` et `criteres` et le nombre de tronçons par image. L’activation de la planche ajoute le suffixe `_exemples` au nom du dossier. Le JSON indique le chemin et l’empreinte SHA-256 de la planche utilisée. Pour comparer avec le test sans exemples, passer `UTILISER_EXEMPLES` à `False` et réexécuter le notebook depuis le début.
 
 La définition de « tronçon en forêt » reprend les critères du rapport de PIR de Baran, Rivière et Roineau (*En randonnée, qu'est-ce que « traverser une forêt » ?*, 2021–2022) : densité du couvert, chemin dégagé, lisière, clairière.
 
@@ -147,9 +151,14 @@ Réglages utiles (cellule de configuration) :
 
 ```python
 VERITE_CSV_PATH = Path("verite/mon_parcours.csv")   # ou None
-VISION_MODEL = "qwen3-vl:4b-instruct"    # changer ici pour comparer (ex. qwen3-vl:8b-instruct)
+VISION_MODEL = "qwen3-vl:8b-instruct"    # changer ici pour comparer (ex. qwen3-vl:4b-instruct)
+SEGMENTS_PER_IMAGE = 5
+DECOMPOSER_CRITERES = False
+UTILISER_EXEMPLES = True
 MAX_IMAGES = 2                  # essai rapide ; None = tout le parcours
 ```
+
+En mode direct, Qwen décrit les abords puis donne son verdict et sa confiance pour chaque tronçon. Avec `DECOMPOSER_CRITERES = True`, Qwen répond séparément aux questions sur le goudron (`route_goudronnee`), la forêt à gauche et à droite (`foret_gauche`, `foret_droite`) et la présence simultanée des conditions sur plus de la moitié du tronçon (`conditions_majoritaires`). Un critère indéterminé vaut `null` et apparaît vide dans le CSV. Qwen donne ensuite son verdict `foret`. Python signale les contradictions entre ces champs dans `alertes` et conserve le verdict pour l'évaluation. La colonne `source` indique `llm` pour une réponse valide et `fallback` pour un tronçon non classé.
 
 Avant de laisser tourner, vérifier l'aperçu de la première image (tracé, numéros). Les orthophotos viennent du WMS public de la Géoplateforme (France uniquement) et restent en cache dans `data/cache/ortho/`.
 
@@ -209,7 +218,7 @@ Un GPX révèle des lieux réels. Vérifier que le dépôt peut les contenir ava
 
 - API : `http://localhost:11434/api/chat`, `"format": "json"`, `"stream": false`.
 - `llama3.1:8b` pour le texte : température 0,35 dans le 03 et 0,8 dans le 05 (variété de style ; les faits sont vérifiés ensuite).
-- `qwen3-vl:4b-instruct` pour la vision : température 0 dans le 03bis-B.
+- `qwen3-vl:8b-instruct` pour la vision : température 0 dans le 03bis-B.
 - `seed` 42 et `num_ctx` sont fixés dans chaque appel.
 - Le modèle répond uniquement en JSON. Les schémas de réponse ne contiennent aucune valeur d'exemple, pour éviter l'ancrage. On ne donne jamais au modèle la réponse qu'il doit trouver (ni OSM, ni référence, ni vérité terrain).
 
