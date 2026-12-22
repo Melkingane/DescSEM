@@ -1,5 +1,6 @@
 /data/output/*
 /data/input/route_test.gpx
+/data/input/*
 /data/cache/*
 __pycache__/
 
