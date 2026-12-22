@@ -1,4 +1,4 @@
-"""Export commun aux notebooks 02bis, 03bis-A et 03bis-B."""
+"""Export commun aux notebooks 02bis et 03bis."""
 
 import bisect
 import csv
@@ -34,10 +34,10 @@ def _python_qgis():
     return sys.executable
 
 
-def exporter_forets(route_csv, *, ia=None, osm=None, terrain=None, modele="IA"):
+def exporter_forets(route_csv, *, ia=None, osm=None, terrain=None, modele="IA", dossier_sortie=None):
     """Une source omise conserve sa couche sur le même trajet. Une liste vide la vide."""
     route_csv = Path(route_csv).resolve()
-    dossier = route_csv.parent / "verite_qgis"
+    dossier = Path(dossier_sortie).resolve() if dossier_sortie else route_csv.parent / "verite_qgis"
     dossier.mkdir(parents=True, exist_ok=True)
     sources = {}
     if ia is not None:

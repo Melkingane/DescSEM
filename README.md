@@ -11,7 +11,7 @@ Projet d'initiation à la recherche (PIR, Géodata Paris) de Melchior Ganet et A
 Le LLM ne calcule jamais. Les pentes, distances, intersections et couvertures sont calculées en Python, de façon déterministe. Le LLM n'intervient que pour trois choses :
 
 - **décider** : dans le 03, il choisit l'échelle d'analyse de la pente ;
-- **percevoir** : dans le 03bis-B, il dit si un tronçon est en forêt sur une photo aérienne ;
+- **percevoir** dans le 03bis-B et le 03bis-C, où il décrit les abords du trajet et classe les tronçons en forêt ou hors forêt,
 - **verbaliser** : dans le 05, il met les portions en phrases.
 
 Chaque décision du LLM est validée (bornes de sécurité), tracée (JSON/CSV) et a un repli déterministe (`source: fallback`), qui n'est jamais attribué au LLM.
@@ -26,7 +26,8 @@ DescSEM/
 ├── 03_PENTE_FENETRES_LLM.ipynb    Agent 1 : pente, fenêtres choisies par le LLM
 ├── 03BIS_A_FORET_OSM.ipynb        forêt OpenStreetMap, sortie officielle
 ├── 03BIS_B_DETECTION_IA.ipynb     forêt par vision sur orthophoto IGN (expérimental)
-├── export_forets_qgis.py          export QGIS commun au 02bis, 03bis-A et 03bis-B
+├── 03BIS_C_DETECTION_IA.ipynb     description visuelle puis décision textuelle
+├── export_forets_qgis.py          export QGIS commun au 02bis et aux 03bis
 ├── 04_AGREGATION_PORTIONS.ipynb   Agent 2 : fusion en portions sans contradiction
 ├── 05_VERBALISATION_LLM.ipynb     Agent 3 : texte final
 ├── environment.yml                environnement conda `pir-route` (Python 3.15.2)
@@ -46,14 +47,14 @@ Suivre `01_INSTALLATION.ipynb`. En résumé :
 conda env create -f environment.yml
 conda activate pir-route
 ollama pull llama3.1:8b     # texte : 03 et 05
-ollama pull qwen3-vl:8b-instruct     # vision : 03bis-B
+ollama pull qwen3-vl:8b-instruct     # vision : 03bis-B et 03bis-C
 ```
 
 Ollama doit tourner (`http://localhost:11434`). Sans Ollama, le 03 et le 05 passent par leur repli déterministe sans planter, et le 03bis-B marque ses images en erreur.
 
 ## Exécution
 
-Ordre : **02 → 03 → 03bis-A → (03bis-B) → 04 → 05**. Chaque notebook s'exécute de haut en bas, depuis la racine du dépôt. Pour un nouveau GPX, tout relancer depuis le 02.
+Ordre : **02 → 03 → 03bis-A → (03bis-B ou 03bis-C) → 04 → 05**. Chaque notebook s'exécute de haut en bas, depuis la racine du dépôt. Pour un nouveau GPX, tout relancer depuis le 02.
 
 Placer un seul fichier `.gpx` dans `data/input/`. Chaque notebook vérifie ses entrées et s'arrête avec un message explicite (« Exécute d'abord le notebook XX ») s'il lui manque un fichier.
 
@@ -67,11 +68,13 @@ Placer un seul fichier `.gpx` dans `data/input/`. Chaque notebook vérifie ses e
           forest_osm_union.geojson, forest_osm_context.json
 03bis-B → experiment_b2_ortho_segment.csv, experiment_b2_ortho_result.json
           images_ign/ortho/*.png, images_ign/topo/*.png
+03bis-C → experiment_c_segment.csv, experiment_c_result.json
+          verite_qgis/03bis_c/comparaison_forets.qgz, verite_qgis/03bis_c/forets.gpkg
 04      → agent2_portions.json/.csv, agent2_segment_states.csv
 05      → agent3_description.md (texte final), agent3_descriptions.json/.csv (phrase par phrase)
 ```
 
-Le 03bis-B n'écrit jamais `terrain_forest_annotations.json` : le code expérimental n'écrase pas une sortie officielle.
+Les variantes expérimentales B et C préservent les annotations officielles du 03bis-A et enregistrent leurs résultats séparément.
 
 ### Comparer les forêts dans QGIS
 
@@ -82,6 +85,7 @@ Ouvrir `data/output/verite_qgis/comparaison_forets.qgz` après l’annotation ma
 | 02BIS, validation du CSV | Vérité terrain en vert |
 | 03BIS_A, export des annotations | Portions OSM en orange |
 | 03BIS_B, export expérimental | Prédictions IA en bleu, référence OSM et vérité terrain si chargée |
+| 03BIS_C, export expérimental | Même légende dans le projet indépendant du sous-dossier `03bis_c/` |
 
 Le tracé gris sert de repère. Les décalages latéraux sont uniquement graphiques. Les distances de début et de fin sont interpolées sur la trace rééchantillonnée. Une source absente conserve ses données si le tracé est identique. Une source recalculée sans portion forestière donne une couche vide.
 
@@ -161,7 +165,7 @@ Chaque export remplace `data/output/experiment_b2_ortho_segment.csv` et `data/ou
 
 La définition de « tronçon en forêt » reprend les critères du rapport de PIR de Baran, Rivière et Roineau (*En randonnée, qu'est-ce que « traverser une forêt » ?*, 2021–2022) : densité du couvert, chemin dégagé, lisière, clairière.
 
-Pour cette expérience, le trajet doit suivre un chemin non goudronné avec de la forêt simultanément des deux côtés sur plus de la moitié du tronçon. Une route goudronnée qui traverse un massif ou une lisière boisée d’un seul côté est classée hors forêt. Le modèle précise dans `abords` le revêtement probable et ce qu’il voit à gauche et à droite.
+Pour cette expérience, les arbres du bois doivent atteindre simultanément les deux bords du chemin non goudronné sur plus de la moitié du tronçon. La terre nue du sentier est admise. Une bande dégagée entre le sentier et les arbres, même étroite et d’un seul côté, interrompt le contact. Les 10 m de chaque côté délimitent la zone d’observation. Une route goudronnée reste hors forêt même dans un massif. Le modèle précise dans `abords` le revêtement probable et ce qui touche chaque bord.
 
 Réglages utiles (cellule de configuration) :
 
@@ -171,15 +175,31 @@ VISION_MODEL = "qwen3-vl:8b-instruct"    # changer ici pour comparer (ex. qwen3-
 SEGMENTS_PER_IMAGE = 5
 DECOMPOSER_CRITERES = False
 UTILISER_TOPO = True
+RAYON_MASQUE_M = 10.0
 UTILISER_EXEMPLES = False
 MAX_IMAGES = 2                  # essai rapide ; None = tout le parcours
 ```
 
 En mode direct, Qwen décrit les abords puis donne son verdict et sa confiance pour chaque tronçon. Avec `DECOMPOSER_CRITERES = True`, Qwen répond séparément aux questions sur le goudron (`route_goudronnee`), la forêt à gauche et à droite (`foret_gauche`, `foret_droite`) et la présence simultanée des conditions sur plus de la moitié du tronçon (`conditions_majoritaires`). Un critère indéterminé vaut `null` et apparaît vide dans le CSV. Qwen donne ensuite son verdict `foret`. Python signale les contradictions entre ces champs dans `alertes` et conserve le verdict pour l'évaluation. La colonne `source` indique `llm` pour une réponse valide et `fallback` pour un tronçon non classé.
 
+Le masque gris conserve par défaut les 10 m de chaque côté de la trace sur les deux vues. Seule la géométrie du trajet sert à le construire. Le tracé, les points et les numéros restent visibles. Le JSON enregistre le rayon dans `rayon_masque_m`. Régler `RAYON_MASQUE_M = None` pour retrouver les fonds complets avec le même cadrage.
+
 Vérifier le tracé et les numéros dans l’aperçu côte à côte. Les deux fonds viennent du WMS public de la Géoplateforme (France uniquement) et restent dans `data/cache/ortho/` et `data/cache/topo/`. Si une vue manque pendant la classification, le groupe reste non classé.
 
 L'évaluation compare le résultat aux portions du 03bis-A et, si `VERITE_CSV_PATH` est renseigné, à la vérité terrain. Elle donne la précision, le rappel et l'IoU en longueur (`null` quand la mesure n'est pas définie). Un tronçon dont la réponse est invalide n'est pas classé et ne compte pas dans l'évaluation.
+
+### 03bis-C — Description visuelle puis classification textuelle
+
+Lancer `03BIS_C_DETECTION_IA.ipynb` après le 02 et le 03bis-A. Renseigner `VERITE_CSV_PATH` pour le parcours ou choisir `None`. Le 03bis-C réutilise le cache IGN et prépare ses propres orthophotos complètes avec tracé et numéros. Il fonctionne indépendamment du 03bis-B.
+
+1. Qwen décrit chaque photo puis les abords de chaque tronçon. La consigne ne mentionne pas la forêt.
+2. Dans une nouvelle requête sans image, Qwen reçoit uniquement la définition et les descriptions numérotées. Il rend un verdict, une justification et une confiance par tronçon. On peut réexécuter la partie 6 pour modifier la consigne de décision en conservant les mêmes observations.
+
+Par défaut, `OBSERVATION_DETAILLEE = False` conserve la description libre. Avec `True`, Qwen décrit spécifiquement la voie et ses deux bords. Sur le premier parcours, cette variante réduit les faux positifs mais manque davantage de portions boisées. Pour comparer les variantes, regarder ensemble la précision, le rappel et l’IoU sur la même longueur classée.
+
+Le premier passage sur 90 tronçons demande normalement 18 appels visuels et 18 appels textuels. Avec `REUTILISER_OBSERVATIONS = True`, le notebook reprend les descriptions complètes du dernier export si l’empreinte de l’image, la consigne visuelle, le nom du modèle et les paramètres correspondent. Les 18 appels textuels restent indépendants. Pour refaire les observations après une mise à jour du modèle sous le même nom, désactiver cette option.
+
+Python vérifie les réponses, fusionne les portions et mesure les scores en longueur après la classification. Avec la vérité terrain, la partie 7 détaille les erreurs en mètres par tronçon. Un tronçon sans réponse valide reste non classé (`source = fallback`). Le CSV conserve les descriptions et les décisions. Le JSON contient aussi les deux consignes, les réponses, les erreurs et les scores. La partie 8 remplace les exports C à chaque exécution, y compris si `MAX_IMAGES` limite le test.
 
 ### 04 — Agent 2 : agrégation
 
