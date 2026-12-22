@@ -64,7 +64,8 @@ Placer un seul fichier `.gpx` dans `data/input/`. Chaque notebook vérifie ses e
 03      → agent1_annotations_atomic.json/.csv, agent1_scale_decisions.json, agent1_scale_comparisons.csv
 03bis-A → terrain_forest_annotations.json/.csv (lu par le 04)
           forest_osm_union.geojson, forest_osm_context.json
-03bis-B → b2_direct_5_par_image_reference/ (experiment_b2_ortho_segments.csv, experiment_b2_ortho_result.json, ortho_b2/*.png)
+03bis-B → experiment_b2_ortho_segment.csv, experiment_b2_ortho_result.json
+          images_ign/ortho/*.png, images_ign/topo/*.png
 04      → agent2_portions.json/.csv, agent2_segment_states.csv
 05      → agent3_description.md (texte final), agent3_descriptions.json/.csv (phrase par phrase)
 ```
@@ -135,13 +136,13 @@ trace GPX
 
 Tags utilisés : `natural=wood`, `landuse=forest`, `landcover=trees`. Les requêtes Overpass passent par trois serveurs avec plusieurs tentatives, et leurs réponses sont gardées en cache 30 jours. `FOREST_GAP_M` est fixe : cette méthode n'utilise pas de LLM.
 
-### 03bis-B — Forêt par vision sur orthophoto
+### 03bis-B — Forêt par vision sur orthophoto et Plan IGN
 
-Le modèle de vision (`qwen3-vl:8b-instruct`) regarde l'orthophoto IGN avec le tracé dessiné en magenta. Par défaut, chaque image montre cinq tronçons d'environ 100 m. Le point blanc marque le départ du tronçon et permet de distinguer la gauche de la droite. Le modèle décrit les abords puis dit s'il est en forêt. Aucune donnée OSM ni aucune vérité terrain ne lui est montrée.
+Le modèle de vision (`qwen3-vl:8b-instruct`) reçoit une seule image de 2 048 × 1 024 pixels par appel, avec à gauche l’orthophoto IGN et à droite le Plan IGN V2 (`GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2`). Chaque image montre cinq tronçons d'environ 100 m avec la même emprise, le même tracé magenta et les mêmes numéros. Le modèle observe la végétation sur la photo et utilise la carte pour identifier la voie suivie. Un symbole ne garantit pas la nature du revêtement. Qwen donne un seul verdict par tronçon. Les données OSM et la vérité terrain restent réservées à l’évaluation.
 
 Avec `UTILISER_EXEMPLES = True`, le notebook joint à chaque appel la planche [exemples_foret.png](exemples_foret.png) placée à la racine du dépôt. Qwen reçoit d’abord ces six exemples interprétés sur orthophoto, issus d’autres zones, puis l’image du parcours. Seuls les tronçons de cette seconde image sont classés. Pour un autre parcours, vérifier que les exemples restent indépendants de la zone évaluée.
 
-La configuration par défaut reprend le test 1 avec cinq tronçons par image, un verdict direct et aucune planche. Ses nouvelles sorties vont dans `data/output/b2_direct_5_par_image_reference/` pour préserver le test 4. Les essais avec planche utilisent le suffixe `_exemples` et enregistrent son chemin et son empreinte SHA-256 dans le JSON.
+Chaque export remplace `data/output/experiment_b2_ortho_segment.csv` et `data/output/experiment_b2_ortho_result.json`. Les fichiers numérotés de `images_ign/ortho/` et `images_ign/topo/` correspondent au dernier essai. Les deux vues portent le même nom. Le notebook les assemble en mémoire pour transmettre une seule image par appel, soit 18 appels pour 90 tronçons. Pour retrouver l’orthophoto seule, désactiver `UTILISER_TOPO` et laisser `UTILISER_EXEMPLES` à `False`. Le test avec planche se fait séparément, sans Plan IGN.
 
 La définition de « tronçon en forêt » reprend les critères du rapport de PIR de Baran, Rivière et Roineau (*En randonnée, qu'est-ce que « traverser une forêt » ?*, 2021–2022) : densité du couvert, chemin dégagé, lisière, clairière.
 
@@ -154,13 +155,14 @@ VERITE_CSV_PATH = Path("verite/mon_parcours.csv")   # ou None
 VISION_MODEL = "qwen3-vl:8b-instruct"    # changer ici pour comparer (ex. qwen3-vl:4b-instruct)
 SEGMENTS_PER_IMAGE = 5
 DECOMPOSER_CRITERES = False
+UTILISER_TOPO = True
 UTILISER_EXEMPLES = False
 MAX_IMAGES = 2                  # essai rapide ; None = tout le parcours
 ```
 
 En mode direct, Qwen décrit les abords puis donne son verdict et sa confiance pour chaque tronçon. Avec `DECOMPOSER_CRITERES = True`, Qwen répond séparément aux questions sur le goudron (`route_goudronnee`), la forêt à gauche et à droite (`foret_gauche`, `foret_droite`) et la présence simultanée des conditions sur plus de la moitié du tronçon (`conditions_majoritaires`). Un critère indéterminé vaut `null` et apparaît vide dans le CSV. Qwen donne ensuite son verdict `foret`. Python signale les contradictions entre ces champs dans `alertes` et conserve le verdict pour l'évaluation. La colonne `source` indique `llm` pour une réponse valide et `fallback` pour un tronçon non classé.
 
-Avant de laisser tourner, vérifier l'aperçu de la première image (tracé, numéros). Les orthophotos viennent du WMS public de la Géoplateforme (France uniquement) et restent en cache dans `data/cache/ortho/`.
+Vérifier le tracé et les numéros dans l’aperçu côte à côte. Les deux fonds viennent du WMS public de la Géoplateforme (France uniquement) et restent dans `data/cache/ortho/` et `data/cache/topo/`. Si une vue manque pendant la classification, le groupe reste non classé.
 
 L'évaluation compare le résultat aux portions du 03bis-A et, si `VERITE_CSV_PATH` est renseigné, à la vérité terrain. Elle donne la précision, le rappel et l'IoU en longueur (`null` quand la mesure n'est pas définie). Un tronçon dont la réponse est invalide n'est pas classé et ne compte pas dans l'évaluation.
 
