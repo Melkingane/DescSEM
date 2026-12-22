@@ -1,6 +1,7 @@
 /data/output/*
 /data/input/route_test.gpx
 /data/cache/*
+__pycache__/
 
 
 .DS_Store

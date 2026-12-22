@@ -26,6 +26,7 @@ DescSEM/
 ├── 03_PENTE_FENETRES_LLM.ipynb    Agent 1 : pente, fenêtres choisies par le LLM
 ├── 03BIS_A_FORET_OSM.ipynb        forêt OpenStreetMap, sortie officielle
 ├── 03BIS_B_DETECTION_IA.ipynb     forêt par vision sur orthophoto IGN (expérimental)
+├── export_forets_qgis.py          export QGIS commun au 02bis, 03bis-A et 03bis-B
 ├── 04_AGREGATION_PORTIONS.ipynb   Agent 2 : fusion en portions sans contradiction
 ├── 05_VERBALISATION_LLM.ipynb     Agent 3 : texte final
 ├── environment.yml                environnement conda `pir-route` (Python 3.15.2)
@@ -71,6 +72,20 @@ Placer un seul fichier `.gpx` dans `data/input/`. Chaque notebook vérifie ses e
 ```
 
 Le 03bis-B n'écrit jamais `terrain_forest_annotations.json` : le code expérimental n'écrase pas une sortie officielle.
+
+### Comparer les forêts dans QGIS
+
+Ouvrir `data/output/verite_qgis/comparaison_forets.qgz` après l’annotation manuelle. Le projet et son fichier `forets.gpkg` sont régénérés à chaque export. Garder les deux fichiers ensemble. Pour personnaliser la carte, enregistrer une copie du projet sous un autre nom. Le projet d’annotation `projet_verite.qgz` reste indépendant.
+
+| Notebook | Mise à jour automatique |
+|---|---|
+| 02BIS, validation du CSV | Vérité terrain en vert |
+| 03BIS_A, export des annotations | Portions OSM en orange |
+| 03BIS_B, export expérimental | Prédictions IA en bleu, référence OSM et vérité terrain si chargée |
+
+Le tracé gris sert de repère. Les décalages latéraux sont uniquement graphiques. Les distances de début et de fin sont interpolées sur la trace rééchantillonnée. Une source absente conserve ses données si le tracé est identique. Une source recalculée sans portion forestière donne une couche vide.
+
+L’export utilise le Python de QGIS dans un processus séparé. Sous Windows, le module recherche `python-qgis-ltr.bat` ou `python-qgis.bat` dans les installations QGIS de Program Files et dans le PATH. Si besoin, définir la variable d’environnement `QGIS_PYTHON` avec le chemin du lanceur Python de QGIS. Si QGIS verrouille les fichiers, fermer le projet et relancer la cellule d’export. Les sorties CSV et JSON ne dépendent pas de PyQGIS.
 
 ### Annotation atomique (sortie du 03 et du 03bis-A, entrée du 04)
 
